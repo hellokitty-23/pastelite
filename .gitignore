@@ -1,0 +1,23 @@
+# macOS
+.DS_Store
+
+# Rust build artifacts
+/target
+/dist
+
+# Local workspace state
+.codex/
+
+# Editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.sw?
+
+# Logs
+logs/
+*.log
+
+# Environment files
+.env
+.env.*

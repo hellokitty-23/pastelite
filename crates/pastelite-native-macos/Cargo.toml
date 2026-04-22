@@ -1,0 +1,21 @@
+[package]
+name = "pastelite-native-macos"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75.0"
+description = "Native AppKit shell for PasteLite"
+license-file = "../../LICENSE"
+publish = false
+build = "build.rs"
+
+[dependencies]
+anyhow = "1.0"
+cocoa = "0.26.1"
+objc = "0.2.7"
+pastelite-core = { path = "../pastelite-core" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+macos-accessibility-client = { git = "https://github.com/kurdin/macos-accessibility-client", rev = "03025a91c471d4a115ad116739a8576216e527e2", version = "0.0.1" }
+
+[build-dependencies]
+cc = "1.1"

@@ -1,0 +1,87 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="baseGradient" x1="172" y1="148" x2="866" y2="892" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#071019"/>
+      <stop offset="0.48" stop-color="#173650"/>
+      <stop offset="1" stop-color="#050A10"/>
+    </linearGradient>
+    <linearGradient id="baseStroke" x1="198" y1="156" x2="826" y2="858" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C8EEFF" stop-opacity="0.34"/>
+      <stop offset="0.45" stop-color="#74BEE6" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="panelGradient" x1="246" y1="220" x2="794" y2="818" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#DDF8FF" stop-opacity="0.18"/>
+      <stop offset="0.42" stop-color="#91DFFF" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#4A88B5" stop-opacity="0.2"/>
+    </linearGradient>
+    <linearGradient id="panelStroke" x1="262" y1="230" x2="776" y2="808" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F2FCFF" stop-opacity="0.34"/>
+      <stop offset="0.58" stop-color="#8AD6FF" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#B7E8FF" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="sheenGradient" x1="298" y1="232" x2="710" y2="430" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="0.55" stop-color="#D6F4FF" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#D6F4FF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="letterFill" x1="340" y1="300" x2="722" y2="732" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="0.54" stop-color="#F1FBFF"/>
+      <stop offset="1" stop-color="#9FDEFF"/>
+    </linearGradient>
+    <linearGradient id="letterStroke" x1="358" y1="320" x2="698" y2="720" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF" stop-opacity="0.98"/>
+      <stop offset="1" stop-color="#86D8FF" stop-opacity="0.74"/>
+    </linearGradient>
+    <radialGradient id="letterGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(526 550) rotate(90) scale(204 232)">
+      <stop stop-color="#8EE7FF" stop-opacity="0.26"/>
+      <stop offset="1" stop-color="#8EE7FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bottomCrystal" x1="610" y1="664" x2="834" y2="838" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#82E4FF" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#82E4FF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="baseShadow" x="96" y="114" width="832" height="840" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feOffset dy="24"/>
+      <feGaussianBlur stdDeviation="24"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.00784314 0 0 0 0 0.0235294 0 0 0 0 0.0431373 0 0 0 0.32 0"/>
+    </filter>
+    <filter id="panelShadow" x="182" y="188" width="662" height="674" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feOffset dy="14"/>
+      <feGaussianBlur stdDeviation="14"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.027451 0 0 0 0 0.0823529 0 0 0 0 0.133333 0 0 0 0.2 0"/>
+    </filter>
+    <filter id="textShadow" x="278" y="270" width="500" height="478" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feOffset dy="16"/>
+      <feGaussianBlur stdDeviation="16"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.00392157 0 0 0 0 0.0313725 0 0 0 0 0.0588235 0 0 0 0.38 0"/>
+    </filter>
+  </defs>
+
+  <g filter="url(#baseShadow)">
+    <rect x="140" y="140" width="744" height="744" rx="190" fill="url(#baseGradient)"/>
+    <rect x="140.5" y="140.5" width="743" height="743" rx="189.5" stroke="url(#baseStroke)"/>
+  </g>
+
+  <path d="M214 196C274 162 345 144 424 144H643C754 144 844 234 844 345V371C844 386 832 398 817 398H250C220 398 197 373 202 343C211 293 211 243 214 196Z" fill="#DFF7FF" fill-opacity="0.08"/>
+  <path d="M224 674C283 761 380 812 488 812H628C699 812 764 790 818 750C789 831 713 884 626 884H398C295 884 209 810 184 710C196 696 208 684 224 674Z" fill="#6BD9FF" fill-opacity="0.06"/>
+
+  <g filter="url(#panelShadow)">
+    <rect x="224" y="206" width="576" height="596" rx="164" fill="url(#panelGradient)"/>
+    <rect x="224.75" y="206.75" width="574.5" height="594.5" rx="163.25" stroke="url(#panelStroke)" stroke-width="1.5"/>
+  </g>
+
+  <rect x="252" y="238" width="520" height="540" rx="148" fill="#BEEFFF" fill-opacity="0.045"/>
+  <path d="M286 252C332 221 388 204 446 204H617C684 204 738 258 738 325V356C738 370 727 381 713 381H312C281 381 255 354 258 323C261 296 270 271 286 252Z" fill="url(#sheenGradient)"/>
+  <path d="M612 678C653 678 691 663 724 636C706 736 622 808 525 808H421C399 808 377 804 356 796C384 794 409 780 428 757C452 729 468 698 487 678H612Z" fill="url(#bottomCrystal)"/>
+
+  <ellipse cx="526" cy="544" rx="186" ry="192" fill="url(#letterGlow)"/>
+
+  <g filter="url(#textShadow)">
+    <text x="438" y="624" text-anchor="middle" font-size="332" font-family="SF Pro Rounded, SF Pro Display, Helvetica Neue, Arial, sans-serif" font-weight="700" letter-spacing="-2" fill="url(#letterFill)" stroke="url(#letterStroke)" stroke-width="5">P</text>
+    <text x="602" y="624" text-anchor="middle" font-size="306" font-family="SF Pro Rounded, SF Pro Display, Helvetica Neue, Arial, sans-serif" font-weight="600" letter-spacing="0" fill="url(#letterFill)" stroke="url(#letterStroke)" stroke-width="4.5">L</text>
+  </g>
+  <text x="438" y="608" text-anchor="middle" font-size="332" font-family="SF Pro Rounded, SF Pro Display, Helvetica Neue, Arial, sans-serif" font-weight="700" letter-spacing="-2" fill="url(#letterFill)" stroke="url(#letterStroke)" stroke-width="5">P</text>
+  <text x="602" y="608" text-anchor="middle" font-size="306" font-family="SF Pro Rounded, SF Pro Display, Helvetica Neue, Arial, sans-serif" font-weight="600" letter-spacing="0" fill="url(#letterFill)" stroke="url(#letterStroke)" stroke-width="4.5">L</text>
+</svg>

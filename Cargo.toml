@@ -1,0 +1,3 @@
+[workspace]
+members = ["crates/pastelite-core", "crates/pastelite-native-macos"]
+resolver = "2"
