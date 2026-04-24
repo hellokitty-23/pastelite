@@ -240,6 +240,23 @@ pub(crate) fn get_history_entry_by_id(
         .map_err(Into::into)
 }
 
+pub(crate) fn load_history_preview_png(db: &Database, history_id: &str) -> Result<Option<Vec<u8>>> {
+    let connection = db.connection()?;
+    connection
+        .query_row(
+            "
+    SELECT image_data_low_res
+    FROM clipboard_history
+    WHERE history_id = ?1 AND COALESCE(is_image, 0) = 1
+    ",
+            params![history_id],
+            |row| row.get::<_, Option<Vec<u8>>>(0),
+        )
+        .optional()
+        .map(|value| value.flatten())
+        .map_err(Into::into)
+}
+
 pub(crate) fn trim_history(db: &Database, max_items: Option<i32>) -> Result<TrimHistoryReport> {
     let requested_max_items = clamp_history_max_items(max_items);
     let connection = db.connection()?;

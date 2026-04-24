@@ -84,6 +84,10 @@ impl PasteLiteCore {
         history::get_history_entry_by_id(&self.db, history_id)
     }
 
+    pub fn load_history_preview_png(&self, history_id: &str) -> Result<Option<Vec<u8>>> {
+        history::load_history_preview_png(&self.db, history_id)
+    }
+
     pub fn trim_history(&self, max_items: Option<i32>) -> Result<TrimHistoryReport> {
         history::trim_history(&self.db, max_items)
     }

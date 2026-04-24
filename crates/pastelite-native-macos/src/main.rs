@@ -4,6 +4,8 @@
 #[macro_use]
 extern crate objc;
 
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 use std::ffi::CStr;
 use std::os::raw::c_char;
 use std::ptr;
@@ -26,6 +28,7 @@ use cocoa::foundation::{
 };
 use objc::declare::ClassDecl;
 use objc::runtime::{Class, Object, Sel};
+use rusqlite::{Connection, OptionalExtension};
 
 use pastelite_core::{
     AppState, FrontmostAppSnapshot, HistoryCaptureResult, HistoryEntryViewModel, HistoryImageInfo,
@@ -43,6 +46,10 @@ const SETTINGS_WIDTH: f64 = 430.0;
 const SETTINGS_HEIGHT: f64 = 290.0;
 const HOTKEY_RECORD_PROMPT: &str = "Press Shortcut";
 const NS_ALERT_SECOND_BUTTON_RETURN: NSInteger = 1001;
+const HISTORY_CELL_IDENTIFIER: &str = "history-cell";
+const HISTORY_IMAGE_VIEW_TAG: NSInteger = 1101;
+const HISTORY_TITLE_LABEL_TAG: NSInteger = 1102;
+const HISTORY_DETAIL_LABEL_TAG: NSInteger = 1103;
 
 static mut APP_CONTROLLER_PTR: usize = 0;
 static CLIPBOARD_MONITOR_SKIP_CHANGES: AtomicUsize = AtomicUsize::new(0);
@@ -93,6 +100,8 @@ struct AppController {
     clear_history_button: id,
     frontmost_app: id,
     app_state: AppState,
+    preview_connection: Connection,
+    thumbnail_cache: RefCell<HashMap<String, usize>>,
     is_recording_hotkey: bool,
 }
 
@@ -103,6 +112,8 @@ impl AppController {
             std::env::current_exe().context("failed to resolve current executable")?;
         let autostart = LaunchAgentAutoStart::new(APP_NAME, current_exe);
         let app_state = core.load_app_state_with_autostart(HistoryQuery::default(), &autostart)?;
+        let preview_connection = open_preview_connection(core.paths().db_path.as_path())
+            .context("failed to open preview db connection")?;
 
         let target = make_action_target();
         let table_data_source = make_table_data_source();
@@ -149,6 +160,8 @@ impl AppController {
             clear_history_button,
             frontmost_app: nil,
             app_state,
+            preview_connection,
+            thumbnail_cache: RefCell::new(HashMap::new()),
             is_recording_hotkey: false,
         })
     }
@@ -227,6 +240,7 @@ impl AppController {
         }
 
         self.app_state.refresh_history(&self.core)?;
+        self.prune_thumbnail_cache();
         let _: () = msg_send![self.quick_paste_table, reloadData];
         if !self.app_state.history_items.is_empty() {
             select_row(self.quick_paste_table, 0);
@@ -528,6 +542,87 @@ impl AppController {
                 eprintln!("{error:?}");
             }
         }
+    }
+
+    unsafe fn prune_thumbnail_cache(&mut self) {
+        let active_ids: HashSet<&str> = self
+            .app_state
+            .history_items
+            .iter()
+            .map(|entry| entry.history_id.as_str())
+            .collect();
+
+        self.thumbnail_cache
+            .borrow_mut()
+            .retain(|history_id, image_ptr| {
+                let keep = active_ids.contains(history_id.as_str());
+                if !keep {
+                    let image = *image_ptr as id;
+                    if image != nil {
+                        let _: () = msg_send![image, release];
+                    }
+                }
+                keep
+            });
+    }
+
+    unsafe fn cached_thumbnail_image_for_entry(&self, entry: &HistoryEntryViewModel) -> id {
+        let Some(image_info) = entry.image.as_ref() else {
+            return nil;
+        };
+
+        if !image_info.full_res_path.exists() {
+            if let Some(image_ptr) = self.thumbnail_cache.borrow_mut().remove(&entry.history_id) {
+                let image = image_ptr as id;
+                if image != nil {
+                    let _: () = msg_send![image, release];
+                }
+            }
+            return nil;
+        }
+
+        if let Some(image_ptr) = self.thumbnail_cache.borrow().get(&entry.history_id) {
+            return *image_ptr as id;
+        }
+
+        let (image, should_cache) =
+            match load_history_preview_png(&self.preview_connection, &entry.history_id) {
+                Ok(Some(preview_png)) if !preview_png.is_empty() => {
+                    (ns_image_from_png_bytes(&preview_png), true)
+                }
+                Ok(_) => (
+                    autoreleased_ns_image_from_file(&image_info.full_res_path),
+                    false,
+                ),
+                Err(error) => {
+                    eprintln!(
+                        "failed to load preview for history item {}: {error:?}",
+                        entry.history_id
+                    );
+                    return nil;
+                }
+            };
+
+        if should_cache && image != nil {
+            self.thumbnail_cache
+                .borrow_mut()
+                .insert(entry.history_id.clone(), image as usize);
+        }
+        image
+    }
+
+    unsafe fn history_cell_view(&self, table_view: id, entry: &HistoryEntryViewModel) -> id {
+        let identifier = autoreleased_nsstring(HISTORY_CELL_IDENTIFIER);
+        let reused: id = msg_send![table_view, makeViewWithIdentifier: identifier owner: nil];
+        let cell = if reused == nil {
+            make_history_cell_view(table_view, identifier)
+        } else {
+            reused
+        };
+
+        let thumbnail_image = self.cached_thumbnail_image_for_entry(entry);
+        configure_history_cell(cell, table_view, entry, thumbnail_image);
+        cell
     }
 
     unsafe fn start_clipboard_monitor(&self) -> Result<()> {
@@ -854,7 +949,7 @@ unsafe fn object_at_index(array: id, index: usize) -> id {
 
 unsafe fn make_label(frame: NSRect, text: &str, secondary: bool) -> id {
     let label = NSTextField::initWithFrame_(NSTextField::alloc(nil), frame);
-    label.setStringValue_(NSString::alloc(nil).init_str(text));
+    label.setStringValue_(autoreleased_nsstring(text));
     label.setEditable_(NO);
     let _: () = msg_send![label, setBezeled: NO];
     let _: () = msg_send![label, setBordered: NO];
@@ -936,6 +1031,10 @@ unsafe fn nsstring_to_string(value: id) -> Option<String> {
     } else {
         Some(CStr::from_ptr(c_str).to_string_lossy().into_owned())
     }
+}
+
+unsafe fn autoreleased_nsstring(text: &str) -> id {
+    NSString::alloc(nil).init_str(text).autorelease()
 }
 
 fn note_self_clipboard_write() {
@@ -1218,7 +1317,7 @@ extern "C" fn table_view_for_row(_: &Object, _: Sel, table_view: id, _: id, row:
             None => return nil,
         };
 
-        build_history_cell(table_view, entry)
+        controller.history_cell_view(table_view, &entry)
     }
 }
 
@@ -1243,7 +1342,7 @@ extern "C" fn panel_key_down(this: &Object, _: Sel, event: id) {
     }
 }
 
-unsafe fn build_history_cell(table_view: id, entry: &HistoryEntryViewModel) -> id {
+unsafe fn make_history_cell_view(table_view: id, identifier: id) -> id {
     let bounds: NSRect = msg_send![table_view, bounds];
     let cell_width = bounds.size.width.max(200.0);
 
@@ -1251,22 +1350,57 @@ unsafe fn build_history_cell(table_view: id, entry: &HistoryEntryViewModel) -> i
         NSView::alloc(nil),
         NSRect::new(NSPoint::new(0., 0.), NSSize::new(cell_width, 56.0)),
     );
+    let _: () = msg_send![container, setIdentifier: identifier];
 
-    if let Some(image) = entry.image.as_ref() {
-        if image.full_res_path.exists() {
-            let image_view = NSImageView::initWithFrame_(
-                NSImageView::alloc(nil),
-                NSRect::new(NSPoint::new(12., 10.), NSSize::new(36., 36.)),
-            );
-            let ns_image = NSImage::alloc(nil).initByReferencingFile_(
-                NSString::alloc(nil).init_str(&image.full_res_path.to_string_lossy()),
-            );
-            NSImageView::setImage_(image_view, ns_image);
-            container.addSubview_(image_view);
-        }
-    }
+    let image_view = NSImageView::initWithFrame_(
+        NSImageView::alloc(nil),
+        NSRect::new(NSPoint::new(12., 10.), NSSize::new(36., 36.)),
+    );
+    let _: () = msg_send![image_view, setTag: HISTORY_IMAGE_VIEW_TAG];
+    let _: () = msg_send![image_view, setHidden: YES];
+    container.addSubview_(image_view);
 
-    let inset_left = if entry.image.is_some() { 60.0 } else { 16.0 };
+    let title = make_label(
+        NSRect::new(NSPoint::new(60., 30.), NSSize::new(cell_width - 76.0, 16.0)),
+        "",
+        false,
+    );
+    let _: () = msg_send![title, setTag: HISTORY_TITLE_LABEL_TAG];
+    let _: () = msg_send![title, setUsesSingleLineMode: YES];
+    let _: () = msg_send![title, setLineBreakMode: 4usize];
+    container.addSubview_(title);
+
+    let detail = make_label(
+        NSRect::new(NSPoint::new(60., 10.), NSSize::new(cell_width - 76.0, 14.0)),
+        "",
+        true,
+    );
+    let _: () = msg_send![detail, setTag: HISTORY_DETAIL_LABEL_TAG];
+    let _: () = msg_send![detail, setUsesSingleLineMode: YES];
+    let _: () = msg_send![detail, setLineBreakMode: 4usize];
+    container.addSubview_(detail);
+
+    container
+}
+
+unsafe fn configure_history_cell(
+    container: id,
+    table_view: id,
+    entry: &HistoryEntryViewModel,
+    thumbnail_image: id,
+) {
+    let bounds: NSRect = msg_send![table_view, bounds];
+    let cell_width = bounds.size.width.max(200.0);
+    let _: () = msg_send![
+      container,
+      setFrame: NSRect::new(NSPoint::new(0., 0.), NSSize::new(cell_width, 56.0))
+    ];
+
+    let image_view: id = msg_send![container, viewWithTag: HISTORY_IMAGE_VIEW_TAG];
+    let title: id = msg_send![container, viewWithTag: HISTORY_TITLE_LABEL_TAG];
+    let detail: id = msg_send![container, viewWithTag: HISTORY_DETAIL_LABEL_TAG];
+    let shows_thumbnail = entry.image.is_some() && thumbnail_image != nil;
+    let inset_left = if shows_thumbnail { 60.0 } else { 16.0 };
     let title_text = entry
         .title
         .clone()
@@ -1274,31 +1408,37 @@ unsafe fn build_history_cell(table_view: id, entry: &HistoryEntryViewModel) -> i
         .unwrap_or_else(|| entry.value_preview.clone());
     let detail_text = history_detail_text(entry);
 
-    let title = make_label(
-        NSRect::new(
+    if image_view != nil {
+        if shows_thumbnail {
+            NSImageView::setImage_(image_view, thumbnail_image);
+            let _: () = msg_send![image_view, setHidden: NO];
+        } else {
+            NSImageView::setImage_(image_view, nil);
+            let _: () = msg_send![image_view, setHidden: YES];
+        }
+    }
+
+    if title != nil {
+        let _: () = msg_send![
+          title,
+          setFrame: NSRect::new(
             NSPoint::new(inset_left, 30.),
-            NSSize::new(cell_width - inset_left - 16.0, 16.0),
-        ),
-        &title_text,
-        false,
-    );
-    let _: () = msg_send![title, setUsesSingleLineMode: YES];
-    let _: () = msg_send![title, setLineBreakMode: 4usize];
-    container.addSubview_(title);
+            NSSize::new(cell_width - inset_left - 16.0, 16.0)
+          )
+        ];
+        let _: () = msg_send![title, setStringValue: autoreleased_nsstring(&title_text)];
+    }
 
-    let detail = make_label(
-        NSRect::new(
+    if detail != nil {
+        let _: () = msg_send![
+          detail,
+          setFrame: NSRect::new(
             NSPoint::new(inset_left, 10.),
-            NSSize::new(cell_width - inset_left - 16.0, 14.0),
-        ),
-        &detail_text,
-        true,
-    );
-    let _: () = msg_send![detail, setUsesSingleLineMode: YES];
-    let _: () = msg_send![detail, setLineBreakMode: 4usize];
-    container.addSubview_(detail);
-
-    container
+            NSSize::new(cell_width - inset_left - 16.0, 14.0)
+          )
+        ];
+        let _: () = msg_send![detail, setStringValue: autoreleased_nsstring(&detail_text)];
+    }
 }
 
 fn history_detail_text(entry: &HistoryEntryViewModel) -> String {
@@ -1406,4 +1546,57 @@ fn key_from_key_code(key_code: u16) -> Option<String> {
     };
 
     Some(key.to_string())
+}
+
+unsafe fn ns_image_from_png_bytes(png_bytes: &[u8]) -> id {
+    if png_bytes.is_empty() {
+        return nil;
+    }
+
+    let data: id = msg_send![class!(NSData), alloc];
+    let data: id = msg_send![
+      data,
+      initWithBytes: png_bytes.as_ptr()
+      length: png_bytes.len() as NSUInteger
+    ];
+    if data == nil {
+        return nil;
+    }
+
+    let image: id = msg_send![class!(NSImage), alloc];
+    let image: id = msg_send![image, initWithData: data];
+    let _: () = msg_send![data, release];
+    image
+}
+
+unsafe fn autoreleased_ns_image_from_file(path: &std::path::Path) -> id {
+    if !path.exists() {
+        return nil;
+    }
+
+    NSImage::alloc(nil)
+        .initByReferencingFile_(autoreleased_nsstring(&path.to_string_lossy()))
+        .autorelease()
+}
+
+fn open_preview_connection(path: &std::path::Path) -> Result<Connection> {
+    let connection = Connection::open(path)?;
+    connection.busy_timeout(std::time::Duration::from_secs(3))?;
+    Ok(connection)
+}
+
+fn load_history_preview_png(connection: &Connection, history_id: &str) -> Result<Option<Vec<u8>>> {
+    connection
+        .query_row(
+            "
+    SELECT image_data_low_res
+    FROM clipboard_history
+    WHERE history_id = ?1 AND COALESCE(is_image, 0) = 1
+    ",
+            [history_id],
+            |row| row.get::<_, Option<Vec<u8>>>(0),
+        )
+        .optional()
+        .map(|value| value.flatten())
+        .map_err(Into::into)
 }

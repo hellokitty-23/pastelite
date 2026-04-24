@@ -786,6 +786,7 @@ dependencies = [
  "macos-accessibility-client",
  "objc",
  "pastelite-core",
+ "rusqlite",
 ]
 
 [[package]]

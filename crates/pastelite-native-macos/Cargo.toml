@@ -13,6 +13,7 @@ anyhow = "1.0"
 cocoa = "0.26.1"
 objc = "0.2.7"
 pastelite-core = { path = "../pastelite-core" }
+rusqlite = { version = "0.31.0", features = ["bundled"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 macos-accessibility-client = { git = "https://github.com/kurdin/macos-accessibility-client", rev = "03025a91c471d4a115ad116739a8576216e527e2", version = "0.0.1" }
