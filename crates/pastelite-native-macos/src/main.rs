@@ -196,25 +196,49 @@ impl AppController {
     }
 
     unsafe fn toggle_quick_paste_panel(&mut self) -> Result<()> {
-        let is_visible: BOOL = msg_send![self.quick_paste_panel, isVisible];
-        if is_visible == YES {
+        if self.is_quick_paste_panel_presented() {
             self.hide_quick_paste_panel();
             return Ok(());
         }
 
+        self.show_quick_paste_panel()
+    }
+
+    unsafe fn show_quick_paste_panel(&mut self) -> Result<()> {
         self.capture_frontmost_app();
         self.refresh_history_table(None)?;
         self.position_quick_paste_panel();
 
+        if self.is_quick_paste_panel_ordered() {
+            let _: () = msg_send![self.quick_paste_panel, orderOut: nil];
+        }
+
         let search_field = self.quick_paste_search_field;
         let _: () = msg_send![search_field, setStringValue: NSString::alloc(nil).init_str("")];
-        let _: () = msg_send![self.quick_paste_panel, makeKeyAndOrderFront: nil];
         self.app.activateIgnoringOtherApps_(YES);
+        let _: () = msg_send![self.quick_paste_panel, orderFrontRegardless];
+        let _: () = msg_send![self.quick_paste_panel, makeKeyAndOrderFront: nil];
         let _: BOOL = msg_send![self.quick_paste_panel, makeFirstResponder: search_field];
         let _: () = msg_send![search_field, selectText: nil];
         select_row(self.quick_paste_table, 0);
 
         Ok(())
+    }
+
+    unsafe fn is_quick_paste_panel_ordered(&self) -> bool {
+        let is_visible: BOOL = msg_send![self.quick_paste_panel, isVisible];
+        is_visible == YES
+    }
+
+    unsafe fn is_quick_paste_panel_presented(&self) -> bool {
+        if !self.is_quick_paste_panel_ordered() {
+            return false;
+        }
+
+        let is_active: BOOL = msg_send![self.app, isActive];
+        let is_key: BOOL = msg_send![self.quick_paste_panel, isKeyWindow];
+        let is_main: BOOL = msg_send![self.quick_paste_panel, isMainWindow];
+        is_active == YES && (is_key == YES || is_main == YES)
     }
 
     unsafe fn open_settings_panel(&mut self) {
@@ -536,8 +560,7 @@ impl AppController {
     }
 
     unsafe fn handle_clipboard_history_changed(&mut self) {
-        let is_visible: BOOL = msg_send![self.quick_paste_panel, isVisible];
-        if is_visible == YES {
+        if self.is_quick_paste_panel_presented() {
             if let Err(error) = self.refresh_history_table(None) {
                 eprintln!("{error:?}");
             }
