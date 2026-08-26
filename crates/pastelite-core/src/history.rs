@@ -11,7 +11,7 @@ use sha1::{Digest, Sha1};
 
 use crate::database::Database;
 use crate::error::Result;
-use crate::settings::{clamp_history_max_items, current_history_max_items};
+use crate::settings::clamp_history_max_items;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum HistoryItemKind {
@@ -396,8 +396,6 @@ pub(crate) fn capture_text(
         ],
     )?;
 
-    trim_history(db, Some(current_history_max_items(db)?))?;
-
     Ok(HistoryCaptureResult::Inserted { history_id })
 }
 
@@ -482,8 +480,6 @@ pub(crate) fn capture_image_png(
             copied_from_app
         ],
     )?;
-
-    trim_history(db, Some(current_history_max_items(db)?))?;
 
     Ok(HistoryCaptureResult::Inserted { history_id })
 }

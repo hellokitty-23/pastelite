@@ -206,15 +206,14 @@ impl AppController {
 
     unsafe fn show_quick_paste_panel(&mut self) -> Result<()> {
         self.capture_frontmost_app();
-        self.refresh_history_table(None)?;
-        self.position_quick_paste_panel();
-
         if self.is_quick_paste_panel_ordered() {
             let _: () = msg_send![self.quick_paste_panel, orderOut: nil];
         }
 
         let search_field = self.quick_paste_search_field;
         let _: () = msg_send![search_field, setStringValue: NSString::alloc(nil).init_str("")];
+        self.refresh_history_table(Some(String::new()))?;
+        self.position_quick_paste_panel();
         self.app.activateIgnoringOtherApps_(YES);
         let _: () = msg_send![self.quick_paste_panel, orderFrontRegardless];
         let _: () = msg_send![self.quick_paste_panel, makeKeyAndOrderFront: nil];
@@ -242,7 +241,7 @@ impl AppController {
     }
 
     unsafe fn open_settings_panel(&mut self) {
-        self.sync_settings_controls();
+        self.cancel_hotkey_recording();
         let _: () = msg_send![self.settings_panel, center];
         let _: () = msg_send![self.settings_panel, makeKeyAndOrderFront: nil];
         self.app.activateIgnoringOtherApps_(YES);
@@ -260,7 +259,8 @@ impl AppController {
                 Some(search_text)
             };
             self.app_state.history_query.offset = 0;
-            self.app_state.history_query.limit = 100;
+            self.app_state.history_query.limit =
+                self.app_state.settings.history_max_items.max(1) as usize;
         }
 
         self.app_state.refresh_history(&self.core)?;
@@ -387,7 +387,6 @@ impl AppController {
             },
             &self.autostart,
         )?;
-        self.core.trim_history(Some(parsed))?;
         self.app_state.apply_settings(settings);
         self.refresh_history_table(None)?;
         self.sync_settings_controls();
@@ -853,7 +852,7 @@ unsafe fn build_settings_panel(target: id) -> Result<(id, id, id, id, id, id)> {
             NSPoint::new(24., SETTINGS_HEIGHT - 102.),
             NSSize::new(180., 18.),
         ),
-        "History Max Items",
+        "Recent Items To Show",
         false,
     );
     content.addSubview_(history_label);
@@ -919,7 +918,7 @@ unsafe fn build_settings_panel(target: id) -> Result<(id, id, id, id, id, id)> {
 
     let hint = make_label(
         NSRect::new(NSPoint::new(24., 20.), NSSize::new(380., 34.)),
-        "Quick Paste stays minimal: shortcut, history limit, launch at login, and a destructive history reset.",
+        "Quick Paste stays minimal: shortcut, visible history count, launch at login, and a destructive history reset.",
         true,
     );
     content.addSubview_(hint);

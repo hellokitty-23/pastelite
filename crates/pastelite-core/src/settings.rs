@@ -112,14 +112,6 @@ pub fn clamp_history_max_items(max_items_value: Option<i32>) -> i32 {
         .clamp(MIN_HISTORY_MAX_ITEMS, MAX_HISTORY_MAX_ITEMS)
 }
 
-pub(crate) fn current_history_max_items(db: &Database) -> Result<i32> {
-    let connection = db.connection()?;
-    Ok(clamp_history_max_items(get_setting_int(
-        &connection,
-        HISTORY_MAX_ITEMS_NAME,
-    )?))
-}
-
 fn get_setting_text(connection: &rusqlite::Connection, key: &str) -> Result<Option<String>> {
     connection
         .query_row(

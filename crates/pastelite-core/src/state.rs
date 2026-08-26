@@ -43,6 +43,7 @@ impl AppState {
     pub fn apply_settings(&mut self, settings: SettingsSnapshot) {
         self.resolved_hotkey = settings.quick_paste_hotkey.clone();
         self.settings = settings;
+        self.history_query.limit = self.settings.history_max_items.max(1) as usize;
     }
 
     pub fn set_frontmost_app(&mut self, frontmost_app: Option<FrontmostAppSnapshot>) {
@@ -52,8 +53,9 @@ impl AppState {
     fn from_core(
         core: &PasteLiteCore,
         settings: SettingsSnapshot,
-        history_query: HistoryQuery,
+        mut history_query: HistoryQuery,
     ) -> Result<Self> {
+        history_query.limit = settings.history_max_items.max(1) as usize;
         let resolved_hotkey = settings.quick_paste_hotkey.clone();
         let history_items = core.query_history(history_query.clone())?;
 
